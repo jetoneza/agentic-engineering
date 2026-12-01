@@ -13,8 +13,9 @@ trees. Update `README.md` when adding a new top-level area.
 
 ## Development & Validation Commands
 
-There is no build, package manager, application runtime, or automated test
-suite. Use lightweight repository checks:
+Use Python’s standard `unittest` framework for Herdr Project tests. Name test
+modules `test_*.py` and run `python3 -m unittest discover -s skills/herdr_project/tests`
+from the repository root. Use these repository checks as well:
 
 ```sh
 rg --files            # Review tracked and untracked project files.

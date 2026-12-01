@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Open a mapped project in the local Herdr window."""
+import argparse
+import fcntl
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import projects
+
+
+def executable(name):
+    path = shutil.which(name)
+    if not path:
+        raise RuntimeError(f'{name} is missing from PATH.')
+    return path
+
+
+def request(*args):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=8)
+    if result.returncode:
+        raise RuntimeError((result.stderr or result.stdout).strip() or f'{args[0]} failed')
+    return json.loads(result.stdout)
+
+
+def spaces(app):
+    try:
+        return request(app, 'ls')['spaces']
+    except RuntimeError as error:
+        message = str(error).lower()
+        if 'permission' in message or 'not permitted' in message or not any(
+            term in message for term in ('not running', 'no such file', 'connection refused', 'window is closed')
+        ):
+            raise
+    subprocess.run(['open', '-a', 'Herdr'], check=True, timeout=8)
+    for attempt in range(25):
+        try:
+            return request(app, 'ls')['spaces']
+        except RuntimeError:
+            if attempt == 24:
+                raise
+            time.sleep(0.2)
+
+
+def folder_of(space):
+    folder = space.get('folder')
+    if not folder:
+        terminals = (term for tab in space['tabs'] for term in tab['terminals'])
+        first = next(terminals, None)
+        if first:
+            folder = request(executable('hc'), 'get', first['terminal'], '--json')['cwd']
+    return Path(folder).expanduser().resolve() if folder else None
+
+
+def launch(project):
+    app = executable('herdr-app')
+    folder = project['path']
+    matches = [s for s in spaces(app) if not s.get('machine') and folder_of(s) == Path(folder)]
+    if len(matches) > 1:
+        choices = ', '.join(f"{s['name']} ({s['id']})" for s in matches)
+        raise ValueError(f'Multiple Herdr spaces for {folder}: {choices}. Select one in Herdr.')
+
+    def action(command, **args):
+        return request(app, 'do', command, json.dumps(args))
+
+    space = matches[0] if matches else None
+    if space:
+        space_id = space['id']
+    if not space or [tab['name'] for tab in space['tabs']] == ['Neovim']:
+        codex = executable('codex')
+        if not space:
+            space_id = action('space.new', name=project['name'], folder=folder, machine='',
+                              tab='Neovim', argv=[executable('nvim'), '.'])['space']
+        action('tab.new', space=space_id, name='Codex', folder=folder, argv=[codex, '--cd', folder])
+    action('space.select', id=space_id)
+    if request(app, 'status')['space'] != space_id:
+        raise RuntimeError(f'{folder} is open, but Herdr selected another space.')
+    print(f'Focused {folder}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('project', help='mapped name, alias, or absolute path')
+    parser.add_argument('--category', '-c', choices=projects.CATEGORIES)
+    args = parser.parse_args()
+    project = projects.resolve(json.loads(projects.CATALOG.read_text()), args.category, args.project)
+    # Serialize lookup and creation so simultaneous shortcuts reuse the same space.
+    with Path(__file__).open() as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        launch(project)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

@@ -1,0 +1,13 @@
+{
+  "workspace": "/path/to/workspace",
+  "include": [],
+  "exclude": [],
+  "projects": [
+    {
+      "name": "demo-api",
+      "path": "/path/to/workspace/work/demo-api",
+      "category": "work",
+      "aliases": ["demo backend"]
+    }
+  ]
+}

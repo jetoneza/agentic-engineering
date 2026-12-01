@@ -44,6 +44,10 @@ Goals, learning plans, and future improvements.
 
 Reusable instructions or skills that AI agents can follow.
 
+- [Herdr Project](skills/herdr_project/README.md) opens mapped projects in Herdr.
+  The launcher and catalog tests use Python’s standard `unittest` framework.
+  Run `python3 -m unittest discover -s skills/herdr_project/tests` from the repository root.
+
 ### setup
 
 Machine setup, tool installation, configuration files, and environment notes.
