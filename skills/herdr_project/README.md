@@ -1,10 +1,10 @@
 # Herdr Project
 
-Open a project by name, alias, or absolute path. The launcher focuses its existing local Herdr space or creates one with separate Neovim and Codex tabs.
+Open a project by name, alias, or absolute path. The launcher focuses its existing local Herdr space or creates one with separate tmux and Codex tabs. It reuses a tmux session when one of its panes is already in the project directory; otherwise, it creates a session rooted there.
 
 ## Set up
 
-On macOS, install Herdr and make sure `herdr-app`, `hc`, `nvim`, `codex`, and `python3` are on your PATH. From the repository root, copy the sample on first setup.
+On macOS, install Herdr and make sure `herdr-app`, `hc`, `tmux`, `codex`, and `python3` are on your PATH. From the repository root, copy the sample on first setup.
 
 ```sh
 cd skills/herdr_project

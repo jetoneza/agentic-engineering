@@ -44,9 +44,17 @@ Goals, learning plans, and future improvements.
 
 Reusable instructions or skills that AI agents can follow.
 
+- [Basic Review](skills/basic_review/SKILL.md): compare a branch with `dev`,
+  understand its changes, and draft PR comments with exact file and line
+  locations without implementing fixes.
 - [Herdr Project](skills/herdr_project/README.md) opens mapped projects in Herdr.
   The launcher and catalog tests use Python’s standard `unittest` framework.
   Run `python3 -m unittest discover -s skills/herdr_project/tests` from the repository root.
+- [Session Handoff](skills/session_handoff/SKILL.md): save the current goal,
+  decisions, progress, and remaining work to a dated Markdown file, then provide
+  a prompt to continue in a new session. Invoke `$session-handoff` before context
+  runs low or when pausing work. Handoffs default to `notes/session_handoffs/`
+  in the active project; a different destination can be requested.
 
 ### setup
 

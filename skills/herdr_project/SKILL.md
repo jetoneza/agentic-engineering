@@ -1,6 +1,6 @@
 ---
 name: herdr-project
-description: Open a mapped work or sandbox project in Herdr with separate Neovim and Codex tabs, focus an existing project space, list projects, or refresh the local project mapping. Use for natural-language requests like “open auth module” or “open auth from work,” even when the user omits Herdr.
+description: Open a mapped work or sandbox project in Herdr with separate tmux and Codex tabs, focus an existing project space, list projects, or refresh the local project mapping. Use for natural-language requests like “open auth module” or “open auth from work,” even when the user omits Herdr.
 ---
 
 # Open a Herdr project
@@ -17,7 +17,7 @@ For an open request, run the installed `herdr-open` launcher once with the proje
 | List all projects | `python3 scripts/projects.py list` |
 | Refresh the mapping | `python3 scripts/projects.py refresh` |
 
-Run the list and refresh helpers from this skill directory or by absolute path. The launcher matches local spaces by folder, creates new ones with Neovim and Codex, and completes the pair if a project has only a Neovim tab. If a launch is interrupted, rerun the command.
+Run the list and refresh helpers from this skill directory or by absolute path. The launcher matches local spaces by folder and ensures they have Tmux and Codex tabs. The Tmux tab attaches to the first tmux session containing a pane whose current directory is the project folder; when none exists, it creates a session rooted in that folder. Existing legacy Neovim tabs are left alone so opening a project cannot discard work. If a launch is interrupted, rerun the command.
 
 For ambiguous matches, show the candidates and ask which to open. For a stale directory, refresh the catalog once and resolve again. Confirm a changed match before opening it. Surface permission errors and other launcher failures.
 

@@ -2,7 +2,9 @@
 """Open a mapped project in the local Herdr window."""
 import argparse
 import fcntl
+import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -55,6 +57,44 @@ def folder_of(space):
     return Path(folder).expanduser().resolve() if folder else None
 
 
+def tmux_session(folder, suggested_name):
+    """Reuse the first tmux session with a pane in folder, or choose a new name."""
+    tmux = executable('tmux')
+    result = subprocess.run(
+        [tmux, 'list-panes', '-a', '-F', '#{session_name}\t#{pane_current_path}'],
+        capture_output=True, text=True, timeout=8,
+    )
+    if result.returncode:
+        message = (result.stderr or result.stdout).strip()
+        if not any(term in message.lower() for term in ('no server running', 'failed to connect to server')):
+            raise RuntimeError(message or 'tmux list-panes failed')
+        lines = []
+    else:
+        lines = result.stdout.splitlines()
+
+    target = Path(folder).expanduser().resolve()
+    session_names = set()
+    for line in lines:
+        try:
+            session_name, pane_folder = line.split('\t', 1)
+        except ValueError:
+            continue
+        session_names.add(session_name)
+        if Path(pane_folder).expanduser().resolve() == target:
+            return tmux, session_name
+
+    base = re.sub(r'[^\w-]+', '-', suggested_name).strip('-_') or 'project'
+    if base in session_names:
+        digest = hashlib.sha256(str(target).encode()).hexdigest()[:8]
+        candidate = f'{base}-{digest}'
+        suffix = 2
+        while candidate in session_names:
+            candidate = f'{base}-{digest}-{suffix}'
+            suffix += 1
+        base = candidate
+    return tmux, base
+
+
 def launch(project):
     app = executable('herdr-app')
     folder = project['path']
@@ -67,14 +107,22 @@ def launch(project):
         return request(app, 'do', command, json.dumps(args))
 
     space = matches[0] if matches else None
-    if space:
+    tmux, session = tmux_session(folder, project['name'])
+    tmux_argv = [tmux, 'new-session', '-A', '-s', session, '-c', folder]
+    if not space:
+        space_id = action('space.new', name=project['name'], folder=folder, machine='',
+                          tab='Tmux', argv=tmux_argv)['space']
+        tab_names = {'Tmux'}
+    else:
         space_id = space['id']
-    if not space or [tab['name'] for tab in space['tabs']] == ['Neovim']:
+        tab_names = {tab['name'] for tab in space['tabs']}
+        if 'Tmux' not in tab_names:
+            action('tab.new', space=space_id, name='Tmux', folder=folder, argv=tmux_argv,
+                   focus=False)
+    if 'Codex' not in tab_names:
         codex = executable('codex')
-        if not space:
-            space_id = action('space.new', name=project['name'], folder=folder, machine='',
-                              tab='Neovim', argv=[executable('nvim'), '.'])['space']
-        action('tab.new', space=space_id, name='Codex', folder=folder, argv=[codex, '--cd', folder])
+        action('tab.new', space=space_id, name='Codex', folder=folder,
+               argv=[codex, '--cd', folder])
     action('space.select', id=space_id)
     if request(app, 'status')['space'] != space_id:
         raise RuntimeError(f'{folder} is open, but Herdr selected another space.')
